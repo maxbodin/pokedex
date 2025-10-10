@@ -22,6 +22,23 @@ class PokemonService {
     return _fetchPokemonList('$_baseUrl/pokemon/type/$type');
   }
 
+  /// Fetch a single Pokémon by its Pokedex ID.
+  Future<Pokemon> getPokemonById(int id) async {
+    final url = '$_baseUrl/pokemon/$id';
+    try {
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> jsonData = json.decode(response.body);
+        return Pokemon.fromJson(jsonData);
+      } else {
+        throw Exception('Failed to load Pokémon with ID $id. Status: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Error fetching Pokémon with ID $id: $e');
+    }
+  }
+
   /// Private helper method to avoid code duplication.
   Future<List<Pokemon>> _fetchPokemonList(String url) async {
     try {

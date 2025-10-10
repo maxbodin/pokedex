@@ -5,13 +5,51 @@ import 'package:pokedex_app/ui/widgets/pokemon_resistance_bubble.widget.dart';
 import 'package:pokedex_app/ui/widgets/pokemon_type_bubble.widget.dart';
 import 'package:pokedex_app/ui/widgets/stat_row.widget.dart';
 
+import '../../data/api/pokemon.service.dart';
 import '../../data/models/pokemon.model.dart';
 import '../../data/models/pokemon_ref.model.dart';
 
 class PokemonDetailsPage extends StatelessWidget {
   final Pokemon pokemon;
+  static final PokemonService _pokemonService = PokemonService();
 
   const PokemonDetailsPage({super.key, required this.pokemon});
+
+  void _onEvolutionTapped(BuildContext context, PokemonRef evolution) async {
+    // Show a loading dialog.
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const Center(child: CircularProgressIndicator());
+      },
+    );
+
+    try {
+      // Fetch the full Pokemon details.
+      final newPokemon = await _pokemonService.getPokemonById(evolution.pokedexId);
+
+      // Pop the loading dialog.
+      Navigator.of(context, rootNavigator: true).pop();
+
+      // Navigate to the new details page, replacing the current one for a cleaner stack.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => PokemonDetailsPage(pokemon: newPokemon),
+        ),
+      );
+    } catch (e) {
+      // Pop the loading dialog in case of an error.
+      Navigator.of(context, rootNavigator: true).pop();
+
+      // Show an error message.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to load Pokémon: ${e.toString()}')),
+      );
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -39,16 +77,11 @@ class PokemonDetailsPage extends StatelessWidget {
               ),
             ),
           ),
-          // Top Info Section (Name, Type, etc.)
           _buildTopSection(context),
-
-          // White Content Card - Drags up from bottom.
           Positioned.fill(
             top: screenHeight * 0.4,
             child: _buildContentCard(context, primaryColor),
           ),
-
-          // Decorative circle behind the main Pokemon image.
           Positioned(
             top: screenHeight * 0.13,
             child: Container(
@@ -168,7 +201,7 @@ class PokemonDetailsPage extends StatelessWidget {
               const SizedBox(height: 24),
 
               _buildSectionHeader("Evolutions", primaryColor),
-              _buildEvolutionsSection(),
+              _buildEvolutionsSection(context),
               const SizedBox(height: 24),
 
               _buildSectionHeader("Resistances", primaryColor),
@@ -243,7 +276,7 @@ class PokemonDetailsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildEvolutionsSection() {
+  Widget _buildEvolutionsSection(BuildContext context) {
     if (pokemon.apiPreEvolution == null && pokemon.apiEvolutions.isEmpty) {
       return const Center(child: Text("Ce Pokémon n'a pas d'évolution."));
     }
@@ -252,48 +285,53 @@ class PokemonDetailsPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (pokemon.apiPreEvolution != null) ...[
-          _buildEvolution(pokemon.apiPreEvolution!),
+          _buildEvolution(context, pokemon.apiPreEvolution!),
           const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 20),
         ],
         _buildEvolution(
+          context,
           PokemonRef(name: pokemon.name, pokedexId: pokemon.pokedexId),
           isCurrent: true,
         ),
         if (pokemon.apiEvolutions.isNotEmpty) ...[
           const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 20),
-          _buildEvolution(pokemon.apiEvolutions.first),
+          _buildEvolution(context, pokemon.apiEvolutions.first),
         ],
       ],
     );
   }
 
-  Widget _buildEvolution(PokemonRef evolution, {bool isCurrent = false}) {
+  Widget _buildEvolution(BuildContext context, PokemonRef evolution, {bool isCurrent = false}) {
     final spriteUrl =
         'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${evolution.pokedexId}.png';
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isCurrent ? Colors.grey.shade200 : Colors.transparent,
-            border: isCurrent ? Border.all(color: Colors.grey.shade400, width: 2) : null,
+
+    return GestureDetector(
+      onTap: isCurrent ? null : () => _onEvolutionTapped(context, evolution),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isCurrent ? Colors.grey.shade200 : Colors.transparent,
+              border: isCurrent ? Border.all(color: Colors.grey.shade400, width: 2) : null,
+            ),
+            child: Image.network(
+              spriteUrl,
+              height: 80,
+              filterQuality: FilterQuality.none,
+            ),
           ),
-          child: Image.network(
-            spriteUrl,
-            height: 80,
-            filterQuality: FilterQuality.none,
+          const SizedBox(height: 8),
+          Text(
+            evolution.name,
+            style: TextStyle(
+              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+              fontSize: 16,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          evolution.name,
-          style: TextStyle(
-            fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-            fontSize: 16,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
