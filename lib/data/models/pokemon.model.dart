@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:pokedex_app/data/models/pokemon_resistance.model.dart';
+
 import 'pokemon_ref.model.dart';
 import 'pokemon_stats.model.dart';
 import 'pokemon_type.model.dart';
@@ -42,7 +43,6 @@ class Pokemon {
     if (preEvolutionData is String && preEvolutionData == 'none') {
       json['apiPreEvolution'] = null;
     }
-
     // Handle the case where it's an object but has a typo ('pokedexIdd').
     else if (preEvolutionData is Map) {
       final preEvoMap = preEvolutionData as Map<String, dynamic>;

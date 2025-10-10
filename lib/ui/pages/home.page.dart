@@ -15,53 +15,106 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late Future<List<Pokemon>> _pokemonFuture;
   final PokemonService _pokemonService = PokemonService();
+
+  // The master list of Pokémon from the last network fetch (type, gen, or all).
+  List<Pokemon>? _masterPokemonList;
+
+  // The list of Pokémon currently displayed on the screen (after search filtering).
+  List<Pokemon> _filteredPokemonList = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
 
   List<Pokemon> _allPokemonsForGame = [];
 
   @override
   void initState() {
     super.initState();
-    _fetchAndSetInitialPokemon();
+    _loadPokemons();
   }
 
-  void _fetchAndSetInitialPokemon() {
+  /// A generic function to load Pokémon from the API.
+  /// It can be used for the initial load, or for filtering by type/generation.
+  Future<void> _loadPokemons({Future<List<Pokemon>>? loader}) async {
     setState(() {
-      _pokemonFuture = _pokemonService.getAllLimited();
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
-      // Also fetch the full list in the background for the game.
+    // If it's the very first load, also fetch the full list for the game.
+    if (loader == null) {
       _pokemonService.getAllLimited(limit: 898).then((fullList) {
         _allPokemonsForGame = fullList;
       });
+    }
+
+    try {
+      // Use the provided loader, or the default one if null.
+      final pokemons = await (loader ?? _pokemonService.getAllLimited());
+      setState(() {
+        _masterPokemonList = pokemons;
+        _filteredPokemonList =
+            pokemons; // Initially, the filtered list is the full list.
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = "Erreur: $e";
+        _isLoading = false;
+      });
+    }
+  }
+
+  /// Filters the master list locally based on a search query.
+  void _performSearch(String query) {
+    if (_masterPokemonList == null) return;
+
+    final queryLower = query.toLowerCase().trim();
+
+    if (queryLower.isEmpty) {
+      // If the search bar is empty, show the full master list.
+      setState(() {
+        _filteredPokemonList = List.from(_masterPokemonList!);
+      });
+      return;
+    }
+
+    // Filter the list by name or Pokedex ID.
+    final filtered = _masterPokemonList!.where((pokemon) {
+      final nameMatches = pokemon.name.toLowerCase().contains(queryLower);
+      final idMatches = pokemon.pokedexId.toString().contains(queryLower);
+      return nameMatches || idMatches;
+    }).toList();
+
+    setState(() {
+      _filteredPokemonList = filtered;
     });
   }
 
   void _filterByType(String type) {
-    setState(() {
-      _pokemonFuture = _pokemonService.getByType(type);
-    });
+    _loadPokemons(loader: _pokemonService.getByType(type));
   }
 
   void _filterByGeneration(int generation) {
-    setState(() {
-      _pokemonFuture = _pokemonService.getByGeneration(generation);
-    });
+    _loadPokemons(loader: _pokemonService.getByGeneration(generation));
   }
 
   void _clearFilters() {
-    _fetchAndSetInitialPokemon();
+    _loadPokemons();
     Navigator.of(context).pop();
   }
 
+  // --- UI Methods for Modals ---
+
   void _showSearchModal() {
-    Navigator.pop(context); // Close the main filter menu
+    Navigator.pop(context); // Close the main filter menu.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) => Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
           top: 20,
           left: 20,
           right: 20,
@@ -69,13 +122,11 @@ class _HomePageState extends State<HomePage> {
         child: TextField(
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Tapez pour rechercher (ex: Pikachu ou 025)',
+            labelText: 'Tapez pour rechercher (ex: Pikachu ou 25)',
             border: OutlineInputBorder(),
+            suffixIcon: Icon(Icons.search),
           ),
-          onChanged: (value) {
-            _searchQuery = value;
-            _applyFilters();
-          },
+          onChanged: _performSearch,
         ),
       ),
     );
@@ -211,43 +262,42 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               Expanded(
-                child: FutureBuilder<List<Pokemon>>(
-                  future: _pokemonFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasError) {
-                      return Center(child: Text("Erreur: ${snapshot.error}"));
-                    }
-                    if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                      return const Center(
-                        child: Text("Aucun Pokémon ne correspond à votre recherche."),
-                      );
-                    }
-
-                    final pokemons = snapshot.data!;
-
-                    return GridView.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            childAspectRatio: 1.4,
-                          ),
-                      itemCount: pokemons.length,
-                      itemBuilder: (context, index) {
-                        return PokemonCard(pokemon: pokemons[index]);
-                      },
-                    );
-                  },
-                ),
+                child: _buildPokemonDisplay(),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Builds the main content area based on the current state (loading, error, data).
+  Widget _buildPokemonDisplay() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_errorMessage != null) {
+      return Center(child: Text(_errorMessage!));
+    }
+
+    if (_filteredPokemonList.isEmpty) {
+      return const Center(
+        child: Text("Aucun Pokémon ne correspond à votre recherche."),
+      );
+    }
+
+    return GridView.builder(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 1.4,
+      ),
+      itemCount: _filteredPokemonList.length,
+      itemBuilder: (context, index) {
+        return PokemonCard(pokemon: _filteredPokemonList[index]);
+      },
     );
   }
 }
