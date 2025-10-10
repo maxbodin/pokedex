@@ -18,11 +18,27 @@ class PokemonDetailsPage extends StatelessWidget {
     final screenHeight = MediaQuery.of(context).size.height;
     final primaryColor = pokemon.apiTypes.first.color;
 
+    final List<Color> gradientColors;
+    if (pokemon.apiTypes.length > 1) {
+      gradientColors = [pokemon.apiTypes[0].color, pokemon.apiTypes[1].color];
+    } else {
+      // Use the primary color twice for a solid fill if only one type exists.
+      gradientColors = [primaryColor, primaryColor.withOpacity(0.7)];
+    }
+
     return Scaffold(
-      backgroundColor: primaryColor,
       body: Stack(
         alignment: Alignment.center,
         children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: gradientColors,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
           // Top Info Section (Name, Type, etc.)
           _buildTopSection(context),
 
@@ -93,9 +109,10 @@ class PokemonDetailsPage extends StatelessWidget {
               Text(
                 pokemon.name,
                 style: const TextStyle(
-                  fontSize: 38,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                    fontSize: 38,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 2.0, color: Colors.black26)]
                 ),
               ),
               Row(
@@ -128,7 +145,6 @@ class PokemonDetailsPage extends StatelessWidget {
 
   Widget _buildContentCard(BuildContext context, Color primaryColor) {
     return Container(
-      // The space on top is for the floating image to sit in.
       padding: const EdgeInsets.only(top: 20.0),
       decoration: const BoxDecoration(
         color: Colors.white,
