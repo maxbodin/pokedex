@@ -13,6 +13,26 @@ class PokemonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Determine the colors for the gradient.
+    final List<Color> gradientColors;
+
+    if (pokemon.apiTypes.length > 1) {
+      // If there are 2 or more types, use the first two.
+      gradientColors = [
+        pokemon.apiTypes[0].color,
+        pokemon.apiTypes[1].color,
+      ];
+    } else if (pokemon.apiTypes.isNotEmpty) {
+      // If there is only 1 type, create a solid fill by using the same color twice.
+      gradientColors = [
+        pokemon.apiTypes[0].color,
+        pokemon.apiTypes[0].color.withOpacity(0.7),
+      ];
+    } else {
+      // Fallback for pokemons with no types.
+      gradientColors = [Colors.grey, Colors.blueGrey];
+    }
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -23,60 +43,70 @@ class PokemonCard extends StatelessWidget {
         );
       },
       child: Card(
-        color: pokemon.apiTypes.first.color,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Text(
-                '#${pokemon.pokedexId.toString().padLeft(3, '0')}',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white.withOpacity(0.5),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: gradientColors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Text(
+                  '#${pokemon.pokedexId.toString().padLeft(3, '0')}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white.withOpacity(0.5),
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: -10,
-              right: -10,
-              child: Hero(
-                tag: pokemon.pokedexId,
-                child: CachedNetworkImage(
-                  imageUrl: pokemon.image,
-                  width: 100,
-                  height: 100,
-                  placeholder: (context, url) => Container(),
-                  errorWidget: (context, url, error) => const Icon(Icons.error),
+              Positioned(
+                bottom: -10,
+                right: -10,
+                child: Hero(
+                  tag: pokemon.id,
+                  child: CachedNetworkImage(
+                    imageUrl: pokemon.image,
+                    width: 100,
+                    height: 100,
+                    placeholder: (context, url) => Container(),
+                    errorWidget: (context, url, error) => const Icon(Icons.error),
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pokemon.name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pokemon.name,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          shadows: [Shadow(blurRadius: 2.0, color: Colors.black26)]
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...pokemon.apiTypes.map(
-                    (type) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4.0),
-                      child: PokemonTypeChip(type: type),
+                    const SizedBox(height: 8),
+                    ...pokemon.apiTypes.map(
+                          (type) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4.0),
+                        child: PokemonTypeChip(type: type),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
