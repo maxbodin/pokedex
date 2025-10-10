@@ -252,7 +252,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(width: 16),
                     const Text(
-                      'My Pokedex',
+                      'MaxiDex',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
