@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:json_annotation/json_annotation.dart';
 
+part 'pokemon_type.model.g.dart';
+
+@JsonSerializable()
 class PokemonType {
   final String name;
   final String image;
 
   PokemonType({required this.name, required this.image});
+
+  factory PokemonType.fromJson(Map<String, dynamic> json) =>
+      _$PokemonTypeFromJson(json);
+
+  Map<String, dynamic> toJson() => _$PokemonTypeToJson(this);
 
   static List<PokemonType> get allTypes => [
     PokemonType(name: 'Normal', image: 'assets/images/normal.png'),

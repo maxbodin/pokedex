@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:pokedex_app/ui/pages/pokemon_guess.page.dart';
+import 'package:pokedex_app/ui/widgets/pokemon_card.widget.dart';
 
+import '../../data/api/pokemon.service.dart';
 import '../../data/models/pokemon.model.dart';
 import '../modals/pokemon_generation.dialog.dart';
 import '../modals/pokemon_types.dialog.dart';
-import '../widgets/pokemon_card.widget.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -13,57 +15,42 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final List<Pokemon> _allPokemons = Pokemon.mockList();
-  List<Pokemon> _filteredPokemons = [];
+  late Future<List<Pokemon>> _pokemonFuture;
+  final PokemonService _pokemonService = PokemonService();
 
-  String? _selectedType;
-  int? _selectedGeneration;
-  String _searchQuery = '';
+  List<Pokemon> _allPokemonsForGame = [];
 
   @override
   void initState() {
     super.initState();
-    _filteredPokemons = _allPokemons;
+    _fetchAndSetInitialPokemon();
   }
 
-  void _applyFilters() {
-    List<Pokemon> filtered = _allPokemons;
-
-    // Type filter
-    if (_selectedType != null) {
-      filtered = filtered
-          .where((p) => p.types.any((t) => t.name == _selectedType))
-          .toList();
-    }
-
-    // Generation filter
-    if (_selectedGeneration != null) {
-      filtered = filtered
-          .where((p) => p.generation == _selectedGeneration)
-          .toList();
-    }
-
-    // Search filter
-    if (_searchQuery.isNotEmpty) {
-      filtered = filtered
-          .where(
-            (p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase()),
-          )
-          .toList();
-    }
-
+  void _fetchAndSetInitialPokemon() {
     setState(() {
-      _filteredPokemons = filtered;
+      _pokemonFuture = _pokemonService.getAllLimited();
+
+      // Also fetch the full list in the background for the game.
+      _pokemonService.getAllLimited(limit: 898).then((fullList) {
+        _allPokemonsForGame = fullList;
+      });
+    });
+  }
+
+  void _filterByType(String type) {
+    setState(() {
+      _pokemonFuture = _pokemonService.getByType(type);
+    });
+  }
+
+  void _filterByGeneration(int generation) {
+    setState(() {
+      _pokemonFuture = _pokemonService.getByGeneration(generation);
     });
   }
 
   void _clearFilters() {
-    setState(() {
-      _selectedType = null;
-      _selectedGeneration = null;
-      _searchQuery = '';
-      _filteredPokemons = _allPokemons;
-    });
+    _fetchAndSetInitialPokemon();
     Navigator.of(context).pop();
   }
 
@@ -112,29 +99,46 @@ class _HomePageState extends State<HomePage> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               ListTile(
+                leading: const Icon(Icons.gamepad, color: Colors.white),
+                title: const Text(
+                  'Jeu : Quel est ce Pokémon ?',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (_allPokemonsForGame.isNotEmpty) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            PokemonGuessPage(allPokemons: _allPokemonsForGame),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const Divider(color: Colors.white54),
+              ListTile(
                 leading: const Icon(Icons.apps, color: Colors.white),
                 title: const Text(
-                  'Tous les types',
+                  'Filtrer par type',
                   style: TextStyle(color: Colors.white),
                 ),
                 onTap: () async {
-                  Navigator.pop(context); // Close bottom sheet
+                  Navigator.pop(context);
                   final selectedType = await showDialog<String>(
                     context: context,
                     builder: (_) => PokemonTypesDialog(),
                   );
                   if (selectedType != null) {
-                    setState(() {
-                      _selectedType = selectedType;
-                    });
-                    _applyFilters();
+                    _filterByType(selectedType);
                   }
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.tag, color: Colors.white),
                 title: const Text(
-                  'Toutes les générations',
+                  'Filtrer par génération',
                   style: TextStyle(color: Colors.white),
                 ),
                 onTap: () async {
@@ -144,10 +148,7 @@ class _HomePageState extends State<HomePage> {
                     builder: (_) => const PokemonGenerationDialog(),
                   );
                   if (selectedGen != null) {
-                    setState(() {
-                      _selectedGeneration = selectedGen;
-                    });
-                    _applyFilters();
+                    _filterByGeneration(selectedGen);
                   }
                 },
               ),
@@ -210,25 +211,38 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               Expanded(
-                child: _filteredPokemons.isEmpty
-                    ? const Center(
-                        child: Text(
-                          "Aucun Pokémon ne correspond à votre recherche.",
-                        ),
-                      )
-                    : GridView.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 1.4,
-                            ),
-                        itemCount: _filteredPokemons.length,
-                        itemBuilder: (context, index) {
-                          return PokemonCard(pokemon: _filteredPokemons[index]);
-                        },
-                      ),
+                child: FutureBuilder<List<Pokemon>>(
+                  future: _pokemonFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(child: Text("Erreur: ${snapshot.error}"));
+                    }
+                    if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                      return const Center(
+                        child: Text("Aucun Pokémon ne correspond à votre recherche."),
+                      );
+                    }
+
+                    final pokemons = snapshot.data!;
+
+                    return GridView.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            childAspectRatio: 1.4,
+                          ),
+                      itemCount: pokemons.length,
+                      itemBuilder: (context, index) {
+                        return PokemonCard(pokemon: pokemons[index]);
+                      },
+                    );
+                  },
+                ),
               ),
             ],
           ),

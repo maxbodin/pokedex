@@ -16,7 +16,7 @@ class PokemonDetailsPage extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          Container(color: pokemon.types.first.color),
+          Container(color: pokemon.apiTypes.first.color),
           SafeArea(
             child: Column(
               children: [
@@ -83,7 +83,7 @@ class PokemonDetailsPage extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Row(
-                            children: pokemon.types
+                            children: pokemon.apiTypes
                                 .map(
                                   (type) => Padding(
                                     padding: const EdgeInsets.only(right: 8.0),
@@ -104,32 +104,32 @@ class PokemonDetailsPage extends StatelessWidget {
                           StatRow(
                             label: 'PV',
                             value: pokemon.stats.hp,
-                            color: pokemon.types.first.color,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           StatRow(
                             label: 'Attaque',
                             value: pokemon.stats.attack,
-                            color: pokemon.types.first.color,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           StatRow(
                             label: 'Défense',
                             value: pokemon.stats.defense,
-                            color: pokemon.types.first.color,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           StatRow(
                             label: 'Atq. spé.',
-                            value: pokemon.stats.special_attack,
-                            color: pokemon.types.first.color,
+                            value: pokemon.stats.specialAttack,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           StatRow(
                             label: 'Déf. spé.',
-                            value: pokemon.stats.special_defense,
-                            color: pokemon.types.first.color,
+                            value: pokemon.stats.specialDefense,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           StatRow(
                             label: 'Vitesse',
                             value: pokemon.stats.speed,
-                            color: pokemon.types.first.color,
+                            color: pokemon.apiTypes.first.color,
                           ),
                           const SizedBox(height: 16),
                           const Text(
@@ -142,7 +142,7 @@ class PokemonDetailsPage extends StatelessWidget {
                           const SizedBox(height: 8),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: pokemon.evolutions
+                            children: pokemon.apiEvolutions
                                 .map(
                                   (evolution) => Text(
                                     '${evolution.name} #${evolution.pokedexId.toString().padLeft(3, '0')}',

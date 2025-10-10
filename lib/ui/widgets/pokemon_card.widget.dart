@@ -23,7 +23,7 @@ class PokemonCard extends StatelessWidget {
         );
       },
       child: Card(
-        color: pokemon.types.first.color,
+        color: pokemon.apiTypes.first.color,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Stack(
           children: [
@@ -67,14 +67,12 @@ class PokemonCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  ...pokemon.types
-                      .map(
-                        (type) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4.0),
-                          child: PokemonTypeChip(type: type),
-                        ),
-                      )
-                      ,
+                  ...pokemon.apiTypes.map(
+                    (type) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4.0),
+                      child: PokemonTypeChip(type: type),
+                    ),
+                  ),
                 ],
               ),
             ),
